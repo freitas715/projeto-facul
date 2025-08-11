@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MVP - E-commerce de Produtos Personalizados (Simples)</title>
+  <style>
+    /* ---------- Reset simples e layout ---------- */
+    :root{
+      --accent:#0b74de;
+      --muted:#666;
+      --card-bg:#fff;
+      --bg:#f4f6fb;
+      --danger:#e63946;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; margin:0; background:var(--bg); color:#111}
+    .container{max-width:1100px;margin:24px auto;padding:16px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    h1{font-size:20px;margin:0}
+    .row{display:flex;gap:16px;flex-wrap:wrap}
+    .card{background:var(--card-bg);padding:12px;border-radius:10px;box-shadow:0 6px 18px rgba(20,20,40,0.06)}
+    /* ---------- Product grid ---------- */
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+    .product{display:flex;flex-direction:column;gap:8px}
+    .product img{width:100%;height:160px;object-fit:cover;border-radius:8px}
+    .product h3{margin:0;font-size:16px}
+    .price{font-weight:700;color:var(--accent)}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;border:none;cursor:pointer}
+    .btn.secondary{background:#eee;color:#111}
+    /* ---------- Sidebar Cart ---------- */
+    .sidebar{width:320px;min-width:260px}
+    .cart-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f3}
+    .cart-item img{width:64px;height:64px;object-fit:cover;border-radius:6px}
+    .muted{color:var(--muted);font-size:13px}
+    /* ---------- Modal / Product detail ---------- */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(12,12,24,0.45);padding:16px}
+    .modal.open{display:flex}
+    .modal-card{width:100%;max-width:880px;background:#fff;border-radius:10px;padding:16px;display:flex;gap:16px}
+    .preview{width:48%;min-height:320px;border-radius:10px;background:#f7f8fb;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+    .preview img{max-width:90%;max-height:90%}
+    .overlay-text{position:absolute;font-weight:700;pointer-events:none}
+    .controls{width:52%}
+    label{display:block;margin-top:8px;font-size:13px;color:var(--muted)}
+    input[type=text], select, input[type=number]{width:100%;padding:8px;margin-top:6px;border-radius:8px;border:1px solid #e6e6ef}
+    .small{font-size:13px;color:var(--muted)}
+    /* ---------- Responsive ---------- */
+    @media (max-width:980px){
+      .modal-card{flex-direction:column}
+      .preview,.controls{width:100%}
+      .sidebar{width:100%}
+    }
+    /* ---------- Footer ---------- */
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+    /* ---------- admin badge ---------- */
+    .admin-badge{background:#0f1724;color:#fff;padding:6px 10px;border-radius:8px;font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div style="display:flex;gap:12px;align-items:center">
+        <h1>MVP - Loja de Produtos Personalizados</h1>
+        <div class="small muted">| Simples • Sem backend • Local</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div id="cart-summary" class="card" style="padding:8px 12px;display:flex;gap:12px;align-items:center">
+          <div><strong id="cart-count">0</strong> itens</div>
+          <div class="muted">| Total: R$ <span id="cart-total">0.00</span></div>
+          <button class="btn" id="open-cart-btn">Carrinho</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="row">
+      <section style="flex:1">
+        <div class="card" style="padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <strong>Catálogo</strong>
+            <div class="muted">Produtos disponíveis para personalização</div>
+          </div>
+          <div class="muted" id="catalog-count"></div>
+        </div>
+
+        <div class="grid card" id="product-grid" style="padding:12px"></div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="card" style="padding:12px">
+          <h3 style="margin:0 0 8px 0">Carrinho rápido</h3>
+          <div id="cart-items" style="min-height:80px"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+            <div><strong>Total:</strong> R$ <span id="cart-total-2">0.00</span></div>
+            <button id="go-checkout" class="btn">Checkout</button>
+          </div>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="card" style="padding:12px">
+          <strong>Dica para apresentação</strong>
+          <p class="small muted" style="margin:8px 0 0 0">Explique que este é um MVP local. O fluxo principal (personalizar → adicionar ao carrinho → checkout) está implementado para demonstrar o conceito.</p>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div id="admin-panel" class="card" style="padding:12px;display:none">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Admin (Pedidos)</strong>
+            <span class="admin-badge">Modo Admin</span>
+          </div>
+          <div id="orders-list" style="margin-top:8px"></div>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <div>Desenvolvido para trabalho acadêmico — Leandro Costa de Freitas</div>
+    </footer>
+  </div>
+
+  <!-- Product Modal / Detail -->
+  <div id="product-modal" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="preview" id="product-preview">
+        <img id="preview-img" src="" alt="preview">
+        <div id="preview-text" class="overlay-text" style="font-size:20px"></div>
+      </div>
+      <div class="controls">
+        <h2 id="modal-title" style="margin:0">Produto</h2>
+        <div class="muted" id="modal-desc">Descrição</div>
+
+        <label for="option-color">Cor</label>
+        <select id="option-color">
+          <option value="default">Padrão</option>
+        </select>
+
+        <label for="option-size">Tamanho</label>
+        <select id="option-size">
+        </select>
+
+        <label for="option-text">Texto (opcional)</label>
+        <input id="option-text" type="text" placeholder="Ex: Nome, número ou frase curta"/>
+
+        <label for="option-image">Upload de Imagem (opcional)</label>
+        <input id="option-image" accept="image/*" type="file"/>
+
+        <div style="display:flex;gap:10px;margin-top:12px;align-items:center">
+          <div class="small">Preço: R$ <span id="modal-price">0.00</span></div>
+          <button id="add-to-cart-btn" class="btn">Adicionar ao Carrinho</button>
+          <button id="close-modal" class="btn secondary">Fechar</button>
+        </div>
+
+        <div style="margin-top:8px" class="small muted">* Upload é apenas para preview local (sem envio a servidor).</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cart Modal / Checkout -->
+  <div id="cart-modal" class="modal" aria-hidden="true">
+    <div class="modal-card" style="max-width:920px">
+      <div style="width:52%">
+        <h3>Seu Carrinho</h3>
+        <div id="full-cart-list" style="max-height:420px;overflow:auto;margin-top:10px"></div>
+        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+          <div><strong>Total:</strong> R$ <span id="modal-cart-total">0.00</span></div>
+          <button id="checkout-btn" class="btn">Ir para Checkout</button>
+        </div>
+      </div>
+      <div style="width:48%;padding-left:12px;border-left:1px solid #f2f4f8">
+        <h3>Checkout (Simulado)</h3>
+        <form id="checkout-form" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+          <label>Nome</label>
+          <input id="cust-name" type="text" required placeholder="Nome completo"/>
+          <label>E-mail</label>
+          <input id="cust-email" type="email" required placeholder="exemplo@provedor.com"/>
+          <label>Endereço de Entrega</label>
+          <input id="cust-address" type="text" required placeholder="Rua, número, bairro"/>
+          <div style="display:flex;gap:8px">
+            <button type="submit" class="btn">Pagar (Simular)</button>
+            <button id="close-cart" type="button" class="btn secondary">Fechar</button>
+          </div>
+        </form>
+        <div id="checkout-result" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /***********************
+     * MVP - Single File JS
+     * - Produtos em memória
+     * - Personalização (cor, tamanho, texto, upload)
+     * - Carrinho em localStorage
+     * - Checkout simulado → salva pedidos em localStorage
+     ***********************/
+
+    // ---------- Dados iniciais dos produtos ----------
+    const PRODUCTS = [
+      {
+        id: 'p-1',
+        title: 'Camiseta Personalizável - Básica',
+        description: 'Camiseta 100% algodão. Personalize cor, tamanho e texto.',
+        basePrice: 49.90,
+        image: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="100%" height="100%" fill="%23eceff6"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-size="28" fill="%230b74de">Camiseta Básica</text></svg>',
+        colors: ['Branca','Preta','Azul','Vermelha'],
+        sizes: [{k:'P', price:0},{k:'M', price:0},{k:'G', price:5},{k:'GG', price:7}]
+      },
+      {
+        id: 'p-2',
+        title: 'Caneca Personalizada',
+        description: 'Caneca de cerâmica 325ml. Adicione texto ou imagem.',
+        basePrice: 29.90,
+        image: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="100%" height="100%" fill="%23fff8e7"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-size="28" fill="%23b85b00">Caneca</text></svg>',
+        colors: ['Branca','Preta'],
+        sizes: [{k:'Único', price:0}]
+      },
+      {
+        id: 'p-3',
+        title: 'Quadro Decorativo Personalizado',
+        description: 'Quadro em MDF — suba uma imagem ou escreva uma frase.',
+        basePrice: 79.90,
+        image: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="100%" height="100%" fill="%23f7f8fb"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-size="28" fill="%23888">Quadro</text></svg>',
+        colors: ['Madeira','Preto','Branco'],
+        sizes: [{k:'30x20', price:0},{k:'40x30', price:20},{k:'60x40', price:50}]
+      }
+    ];
+
+    // ---------- Utilitários ----------
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+    const currency = (v) => Number(v).toFixed(2);
+
+    // ---------- Estado (carrinho salvo no localStorage) ----------
+    const CART_KEY = 'mvp_cart_v1';
+    const ORDERS_KEY = 'mvp_orders_v1';
+    let cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+
+    // ---------- Render functions ----------
+    function renderCatalog(){
+      const grid = $('#product-grid');
+      grid.innerHTML = '';
+      PRODUCTS.forEach(p=>{
+        const el = document.createElement('div');
+        el.className = 'product';
+        el.innerHTML = `
+          <img src="${p.image}" alt="${escapeHtml(p.title)}" />
+          <h3>${escapeHtml(p.title)}</h3>
+          <div class="muted">${escapeHtml(p.description)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+            <div class="price">R$ ${currency(p.basePrice)}</div>
+            <div><button class="btn" data-open="${p.id}">Personalizar</button></div>
+          </div>
+        `;
+        grid.appendChild(el);
+      });
+      $('#catalog-count').textContent = PRODUCTS.length + ' produtos';
+      // adicionar listeners
+      $$('#product-grid button[data-open]').forEach(btn=>{
+        btn.addEventListener('click', e=>{
+          const id = e.currentTarget.getAttribute('data-open');
+          openProductModal(id);
+        });
+      });
+    }
+
+    function renderCartSummary(){
+      const count = cart.reduce((s,i)=>s+i.qty,0);
+      const sum = cart.reduce((s,i)=>s + (i.price * i.qty),0);
+      $('#cart-count').textContent = count;
+      $('#cart-total').textContent = currency(sum);
+      $('#cart-total-2').textContent = currency(sum);
+      $('#cart-total-2').textContent = currency(sum);
+      $('#cart-items').innerHTML = '';
+      $('#full-cart-list').innerHTML = '';
+      if(count === 0){
+        $('#cart-items').innerHTML = '<div class="muted">Carrinho vazio</div>';
+        $('#full-cart-list').innerHTML = '<div class="muted">Nenhum item no carrinho</div>';
+        $('#modal-cart-total').textContent = '0.00';
+        return;
+      }
+      cart.forEach((item, idx)=>{
+        const it = document.createElement('div');
+        it.className = 'cart-item';
+        it.innerHTML = `
+          <img src="${item.preview || item.image}" alt="${escapeHtml(item.title)}">
+          <div style="flex:1">
+            <div><strong>${escapeHtml(item.title)}</strong></div>
+            <div class="muted">${escapeHtml(item.optionsText)}</div>
+            <div class="muted">R$ ${currency(item.price)} x ${item.qty} = R$ ${currency(item.price*item.qty)}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button class="btn secondary small" data-decr="${idx}">-</button>
+            <button class="btn small" data-incr="${idx}">+</button>
+            <button class="btn secondary small" data-rm="${idx}">Rem</button>
+          </div>
+        `;
+        $('#cart-items').appendChild(it);
+
+        // full cart list
+        const row = document.createElement('div');
+        row.style.padding = '8px 0';
+        row.innerHTML = `<div style="display:flex;justify-content:space-between"><div>${escapeHtml(item.title)} <span class="muted">(${escapeHtml(item.optionsText)})</span></div><div>R$ ${currency(item.price*item.qty)}</div></div>`;
+        $('#full-cart-list').appendChild(row);
+      });
+
+      // attach handlers
+      $$('#cart-items button[data-incr]').forEach(b=>b.addEventListener('click',e=>{
+        const i = Number(e.currentTarget.getAttribute('data-incr'));
+        cart[i].qty++;
+        saveCart();
+        renderCartSummary();
+      }));
+      $$('#cart-items button[data-decr]').forEach(b=>b.addEventListener('click',e=>{
+        const i = Number(e.currentTarget.getAttribute('data-decr'));
+        if(cart[i].qty>1) cart[i].qty--;
+        else cart.splice(i,1);
+        saveCart();
+        renderCartSummary();
+      }));
+      $$('#cart-items button[data-rm]').forEach(b=>b.addEventListener('click',e=>{
+        const i = Number(e.currentTarget.getAttribute('data-rm'));
+        cart.splice(i,1);
+        saveCart();
+        renderCartSummary();
+      }));
+      $('#modal-cart-total').textContent = currency(cart.reduce((s,i)=>s + i.price*i.qty,0));
+    }
+
+    function saveCart(){
+      localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    }
+
+    // ---------- Modal logic ----------
+    const modal = $('#product-modal');
+    let currentProduct = null;
+    let currentPreviewDataUrl = null;
+
+    function openProductModal(id){
+      const p = PRODUCTS.find(x=>x.id===id);
+      if(!p) return;
+      currentProduct = p;
+      // populate modal
+      $('#modal-title').textContent = p.title;
+      $('#modal-desc').textContent = p.description;
+      // colors
+
+      const colorSel = $('#option-color'); colorSel.innerHTML = '<option value="default">Padrão</option>';
+      p.colors.forEach(c=>{ const o = document.createElement('option'); o.value = c; o.textContent = c; colorSel.appendChild(o)});
+      // sizes
+      const sizeSel = $('#option-size'); sizeSel.innerHTML = '';
+      p.sizes.forEach(s=>{
+        const o = document.createElement('option'); o.value = s.k; o.textContent = s.k + (s.price ? ` (+R$ ${currency(s.price)})` : '');
+        o.dataset.extra = s.price;
+        sizeSel.appendChild(o);
+      });
+      // preview
+      $('#preview-img').src = p.image;
+      $('#preview-text').textContent = '';
+      $('#option-text').value = '';
+      $('#option-image').value = null;
+      currentPreviewDataUrl = null;
+      updateModalPrice();
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden','false');
+      populateModalListeners();
+    }
+
+    function closeProductModal(){
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden','true');
+    }
+
+    $('#close-modal').addEventListener('click', closeProductModal);
+
+    function populateModalListeners(){
+      $('#option-color').onchange = () => updatePreview();
+      $('#option-size').onchange = () => updateModalPrice();
+      $('#option-text').oninput = () => updatePreview();
+      $('#option-image').onchange = (e) => {
+        const f = e.target.files[0];
+        if(!f) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          currentPreviewDataUrl = ev.target.result;
+          $('#preview-img').src = currentPreviewDataUrl;
+          updatePreview();
+        };
+        reader.readAsDataURL(f);
+        updateModalPrice();
+      };
+      $('#add-to-cart-btn').onclick = () => {
+        addCurrentToCart();
+        closeProductModal();
+      };
+    }
+
+    function updatePreview(){
+      const text = $('#option-text').value || '';
+      $('#preview-text').textContent = text;
+      // position & size
+      $('#preview-text').style.top = '10%';
+      $('#preview-text').style.left = '50%';
+      $('#preview-text').style.transform = 'translate(-50%,0)';
+      $('#preview-text').style.color = 'black';
+      $('#preview-text').style.fontSize = '20px';
+    }
+
+    function updateModalPrice(){
+      const base = currentProduct.basePrice;
+      const sizeExtra = Number($('#option-size').selectedOptions[0]?.dataset.extra || 0);
+      const imageExtra = ($('#option-image').files && $('#option-image').files.length>0) ? 10 : 0; // upload costs +10
+      const total = base + sizeExtra + imageExtra;
+      $('#modal-price').textContent = currency(total);
+    }
+
+    function addCurrentToCart(){
+      const p = currentProduct;
+      const size = $('#option-size').value;
+      const color = $('#option-color').value;
+      const txt = $('#option-text').value.trim();
+      const preview = currentPreviewDataUrl || p.image;
+      const price = Number($('#modal-price').textContent);
+      const optionsText = `Cor: ${color}, Tamanho: ${size}` + (txt ? `, Texto: "${txt}"` : '') + ($('#option-image').files && $('#option-image').files.length>0 ? ', com imagem' : '');
+      // item id
+      const item = { id: `${p.id}_${Math.random().toString(36).slice(2,8)}`, productId: p.id, title: p.title, options:{color,size,text:txt}, optionsText, price, image:p.image, preview, qty:1 };
+      cart.push(item);
+      saveCart();
+      renderCartSummary();
+    }
+
+    // ---------- Cart modal controls ----------
+    $('#open-cart-btn').addEventListener('click', ()=>{ $('#cart-modal').classList.add('open'); });
+    $('#close-cart').addEventListener('click', ()=>{ $('#cart-modal').classList.remove('open'); });
+    $('#go-checkout').addEventListener('click', ()=>{ $('#cart-modal').classList.add('open'); });
+
+    // checkout
+    $('#checkout-form').addEventListener('submit', (e)=>{
+      e.preventDefault();
+      if(cart.length === 0){ alert('Carrinho vazio'); return; }
+      const name = $('#cust-name').value.trim();
+      const email = $('#cust-email').value.trim();
+      const address = $('#cust-address').value.trim();
+      if(!name || !email || !address) { alert('Preencha todos os campos'); return; }
+      // criar pedido simulado
+      const order = {
+        id: 'order_' + Date.now(),
+        createdAt: new Date().toISOString(),
+        customer: { name, email, address },
+        items: cart,
+        total: cart.reduce((s,i)=>s + i.price * i.qty,0),
+        status: 'Pendente'
+      };
+      saveOrder(order);
+      cart = []; saveCart(); renderCartSummary();
+      $('#checkout-result').innerHTML = `<div style="padding:10px;background:#e6ffe8;border-radius:8px">Pagamento simulado com sucesso! Pedido: <strong>${order.id}</strong><br> Status: ${order.status}</div>`;
+      setTimeout(()=>{ $('#cart-modal').classList.remove('open'); }, 1600);
+      renderOrdersAdminIfNeeded();
+    });
+
+    function saveOrder(order){
+      const arr = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+      arr.push(order);
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(arr));
+    }
+
+    // ---------- Orders Admin (simples) ----------
+    function renderOrdersAdminIfNeeded(){
+      const url = new URL(location.href);
+      if(url.searchParams.get('admin') === '1'){
+        $('#admin-panel').style.display = 'block';
+        const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]').reverse(); // latest first
+        const list = $('#orders-list'); list.innerHTML = '';
+        if(orders.length === 0){ list.innerHTML = '<div class="muted">Sem pedidos</div>'; return; }
+        orders.forEach(o=>{
+          const d = document.createElement('div');
+          d.style.padding = '8px 0;border-bottom:1px solid #f2f4f8';
+          d.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div><strong>${o.id}</strong> <div class="muted" style="font-size:13px">${(new Date(o.createdAt)).toLocaleString()}</div></div>
+              <div style="text-align:right">
+                <div class="muted">R$ ${currency(o.total)}</div>
+                <div style="margin-top:6px"><button class="btn" data-view="${o.id}">Ver</button></div>
+              </div>
+            </div>
+          `;
+          list.appendChild(d);
+        });
+        // attach view handlers
+        $$('#orders-list button[data-view]').forEach(b=>b.addEventListener('click',e=>{
+          const id = e.currentTarget.getAttribute('data-view');
+          showOrderDetails(id);
+        }));
+      } else {
+        $('#admin-panel').style.display = 'none';
+      }
+    }
+
+    function showOrderDetails(orderId){
+      const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+      const o = orders.find(x=>x.id===orderId);
+      if(!o) return alert('Pedido não encontrado');
+      let html = `<div style="padding:8px"><strong>Pedido:</strong> ${o.id}<br><strong>Cliente:</strong> ${escapeHtml(o.customer.name)} (${escapeHtml(o.customer.email)})<br><strong>Endereço:</strong> ${escapeHtml(o.customer.address)}<br><strong>Status:</strong> ${escapeHtml(o.status)}<hr>`;
+      html += '<strong>Itens:</strong><div style="margin-top:8px">';
+      o.items.forEach(it=>{
+        html += `<div style="margin-bottom:6px"><strong>${escapeHtml(it.title)}</strong> - ${escapeHtml(it.optionsText)} - R$ ${currency(it.price)} x ${it.qty} = R$ ${currency(it.price*it.qty)}</div>`;
+      });
+      html += `</div><hr><div><strong>Total:</strong> R$ ${currency(o.total)}</div></div>`;
+      alert(html.replace(/<br>/g,'\n').replace(/<[^>]+>/g,'')); // alert simplificado para visualização rápida
+    }
+
+    // ---------- small helpers ----------
+    function escapeHtml(s){ if(!s) return ''; return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    // ---------- inicia app ----------
+    renderCatalog();
+    renderCartSummary();
+    renderOrdersAdminIfNeeded();
+
+    // fechar modais clicando fora
+    document.querySelectorAll('.modal').forEach(m=>{
+      m.addEventListener('click', (e)=>{
+        if(e.target === m){
+          m.classList.remove('open');
+        }
+      });
+    });
+
+    // instruções rápidas no console
+    console.log('MVP carregado. Abra a URL com ?admin=1 para ver painel admin de pedidos (localStorage).');
+  </script>
+</body>
+</html>
